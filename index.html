@@ -98,7 +98,7 @@ function buildLevel(){
 /* ---------- Ranglista ----------
  Közös, online top 5-höz töltsd ki (Supabase projekt URL + anon/public kulcs).
  Üresen hagyva a lista csak az adott böngészőben/eszközön tárolódik. */
-const LB_CFG={url:'',key:'',table:'scores'};
+const LB_CFG={url:'https://pkbszpznlannknmsopkf.supabase.co',key:'sb_publishable_EoJLs983dAiP6DdS0WV44g_3AjLsPrT',table:'scores'};
 let playerName='';try{playerName=localStorage.getItem('bb_name')||''}catch(e){}
 let top5=[],lbMsg='',myRank=-1,lbBusy=false;
 const cleanName=v=>String(v||'').replace(/[<>"'`\\]/g,'').replace(/\s+/g,' ').trim().slice(0,12);
