@@ -100,7 +100,7 @@ function buildLevel(){
  Üresen hagyva a lista csak az adott böngészőben/eszközön tárolódik. */
 const LB_CFG={url:'https://pkbszpznlannknmsopkf.supabase.co',key:'sb_publishable_EoJLs983dAiP6DdS0WV44g_3AjLsPrT',table:'scores'};
 let playerName='';try{playerName=localStorage.getItem('bb_name')||''}catch(e){}
-let top5=[],lbMsg='',myRank=-1,lbBusy=false;
+let top5=[],lbMsg='',lbErr='',lbOnline=false,myRank=-1,lbBusy=false;
 const cleanName=v=>String(v||'').replace(/[<>"'`\\]/g,'').replace(/\s+/g,' ').trim().slice(0,12);
 const LB={
  remote(){return !!(LB_CFG.url&&LB_CFG.key)},
@@ -108,15 +108,15 @@ const LB={
  local(){try{const l=JSON.parse(localStorage.getItem('bb_top5')||'[]');return Array.isArray(l)?l:[]}catch(e){return[]}},
  sort(l){return l.sort((a,b)=>b.score-a.score||b.secs-a.secs).slice(0,5)},
  async load(){
-  if(this.remote()){try{const r=await fetch(`${LB_CFG.url}/rest/v1/${LB_CFG.table}?select=name,score,secs,wave&order=score.desc,secs.desc&limit=5`,{headers:this.hdr()});if(!r.ok)throw 0;lbMsg='';return(await r.json()).map(x=>({name:cleanName(x.name),score:+x.score||0,secs:+x.secs||0,wave:+x.wave||0}))}catch(e){lbMsg='(offline – helyi lista)'}}
+  if(this.remote()){try{const r=await fetch(`${LB_CFG.url}/rest/v1/${LB_CFG.table}?select=name,score,secs,wave&order=score.desc,secs.desc&limit=5`,{headers:this.hdr()});if(!r.ok){console.warn('Ranglista betöltés',r.status,await r.text());throw 0}lbMsg='';lbOnline=true;return(await r.json()).map(x=>({name:cleanName(x.name),score:+x.score||0,secs:+x.secs||0,wave:+x.wave||0}))}catch(e){lbMsg='(offline – helyi lista)';lbOnline=false}}
   return this.sort(this.local())},
  async submit(row){
   try{localStorage.setItem('bb_top5',JSON.stringify(this.sort([...this.local(),row])))}catch(e){}
-  if(this.remote()){try{await fetch(`${LB_CFG.url}/rest/v1/${LB_CFG.table}`,{method:'POST',headers:{...this.hdr(),Prefer:'return=minimal'},body:JSON.stringify(row)})}catch(e){}}}
+  if(this.remote()){try{const r=await fetch(`${LB_CFG.url}/rest/v1/${LB_CFG.table}`,{method:'POST',headers:{...this.hdr(),Prefer:'return=minimal'},body:JSON.stringify(row)});if(!r.ok){lbErr='Mentési hiba ('+r.status+')';console.warn('Ranglista mentés',r.status,await r.text())}}catch(e){lbErr='Mentési hiba (nincs kapcsolat)';console.warn('Ranglista mentés',e)}}}
 };
 async function refreshTop(){lbBusy=true;try{top5=await LB.load()}catch(e){}lbBusy=false}
 async function finishGame(){myRank=-1;const row={name:playerName||'Névtelen',score,secs:Math.floor(playF/60),wave};
- lbBusy=true;lbMsg='';const before=await LB.load();const ok=row.score>0&&(before.length<5||row.score>before[before.length-1].score);
+ lbBusy=true;lbMsg='';lbErr='';const before=await LB.load();const ok=row.score>0&&(before.length<5||row.score>before[before.length-1].score);
  if(ok)await LB.submit(row);top5=await LB.load();lbBusy=false;
  if(ok)myRank=top5.findIndex(x=>x.name===row.name&&x.score===row.score&&x.secs===row.secs)}
 const nameBox=document.getElementById('nameBox'),nameIn=document.getElementById('nameIn');
@@ -282,12 +282,12 @@ function drawKulacs(x,y,glow){const k=0.5+0.5*Math.sin(frame*0.12);
 const HEART=['.##.##.','#######','#######','.#####.','..###..','...#...'];
 function drawHeart(x,y,full,pulse){for(let r=0;r<HEART.length;r++)for(let c=0;c<7;c++)if(HEART[r][c]==='#'){const edge=r===0||c===0||c===6||HEART[r][c-1]!=='#'||HEART[r][c+1]!=='#'||!HEART[r+1]||HEART[r+1][c]!=='#';
   ctx.fillStyle=full?(edge?'#7a0f1e':(r===1&&c<3?'#ff9aa8':pulse?'#ff4a5e':'#e8213a')):(edge?'#3a3a48':'#1c1c26');ctx.fillRect(x+c,y+r,1,1)}}
-function drawTop(y0,hi){txt('TOP 5',160,y0,'#ffd23f','center',10);
+function drawTop(y0,hi){txt('TOP 5',160,y0,'#ffd23f','center',10);if(!lbBusy)txt(LB.remote()?(lbOnline?'● online':'● offline'):'helyi',262,y0,LB.remote()&&lbOnline?'#7ee04a':'#ff9a9a','right',7);
  if(lbBusy){txt('betöltés…',160,y0+16,'#fff','center',8);return}
  if(!top5.length){txt('Még nincs eredmény – légy te az első!',160,y0+16,'#bfe8ff','center',8);return}
  for(let i=0;i<5;i++){const r=top5[i],y=y0+13+i*11,c=i===hi?'#ffd23f':'#fff';
   txt((i+1)+'.',62,y,c,'left',9);if(r){txt(String(r.name).slice(0,12),78,y,c,'left',9);txt(String(r.score),214,y,c,'right',9);txt(fmtT((r.secs||0)*60),258,y,i===hi?c:'#9fb4d8','right',8)}else txt('—',78,y,'#556','left',9)}
- if(lbMsg)txt(lbMsg,160,y0+70,'#ff9a9a','center',7)}
+ if(lbErr)txt(lbErr,160,y0+70,'#ff6b6b','center',8);else if(lbMsg)txt(lbMsg,160,y0+70,'#ff9a9a','center',7)}
 function cloud(x,y){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,10,0,7);ctx.arc(x+12,y-6,13,0,7);ctx.arc(x+26,y,10,0,7);ctx.fill();ctx.fillRect(x,y,26,10)}
 function drawTile(c,tx,ty,x,y){
  if(c==='#'){const top=tileAt(tx,ty-1)!=='#';ctx.fillStyle='#a0612b';ctx.fillRect(x,y,T,T);ctx.fillStyle='#7d4719';
